@@ -17,7 +17,6 @@ Professores: Bella Nunes e Jymmy Barreto.
 - [Firmware](#firmware)
 - [Testes](#testes)
 - [Problemas comuns](#problemas-comuns)
-- [Limitações e próximos passos](#limitações-e-próximos-passos)
 - [Documentação](#documentação)
 - [Integrantes](#integrantes)
 
@@ -102,9 +101,9 @@ Pinagem usada pelo firmware, definida em [`config.h`](esp32-esp8266/seguranca-vi
 | LED amarelo | 26 |
 | LED vermelho | 27 |
 
-O potenciômetro é alimentado em 3V3 e GND. Cada LED usa um resistor de 220 Ω em série.
+O potenciômetro é alimentado em 3V3 e GND. Cada LED usa um resistor em série.
 
-A pasta [`schematics/`](schematics) traz a versão inicial do circuito, feita no Wokwi:
+A pasta [`schematics/`](schematics) traz a versão inicial do circuito, feita no Wokwi e um print desse circuito:
 
 - `diagram.json`: diagrama elétrico. Nele o buzzer está no GPIO 23; no firmware atual, usa-se o GPIO 18.
 - `sketch.ino`: primeira versão da simulação. Usa outros tópicos MQTT e não se comunica com o dashboard atual.
@@ -173,7 +172,7 @@ uvicorn app:app --host 0.0.0.0 --port 8000
 3. Preencha `WIFI_SSID`, `WIFI_SENHA` e `SERVIDOR_IP` (o IP do PC, nunca `localhost`).
 4. Libere as portas 1883 e 8000 no firewall do PC.
 
-O ESP32 e o PC precisam estar na mesma rede, de **2,4 GHz**. Se a rede da instituição bloquear a comunicação, use o hotspot do celular.
+O ESP32 e o PC precisam estar na mesma rede, de **2,4 GHz**. Se a rede bloquear a comunicação, use o hotspot do celular.
 
 Sem o `segredos.h`, o firmware usa a rede do Wokwi e o broker público da HiveMQ. O `segredos.h` está no `.gitignore` e não deve ser enviado ao GitHub.
 
@@ -254,7 +253,6 @@ Os trechos são baixados novamente a cada 5 minutos. Se a API não responder, o 
 
 ## Testes
 
-- **Lógica do firmware no PC** (leitura dos trechos, regras de alerta, telemetria e comandos): siga [`test/host/README.md`](esp32-esp8266/seguranca-viaria-recife/test/host/README.md).
 - **Regras do simulador**, dentro de `applications/backend/infra`:
 
 ```bash
@@ -271,21 +269,6 @@ python simular_modulo.py --teste
 | `"ts":0` na telemetria | Hora não sincronizada (sem acesso ao NTP) |
 | Dashboard sem os trechos no mapa | API fora do ar ou URL errada |
 | Porta 1883 em uso | Já existe um Mosquitto rodando no PC |
-
-## Limitações e próximos passos
-
-**Limitações atuais**
-
-- Velocidade e posição são simuladas.
-- Os trechos de risco são dados de demonstração.
-- O broker aceita conexões sem usuário e senha, adequado apenas para uma rede local de testes.
-- A telemetria não é armazenada: o dashboard mostra somente a sessão atual.
-
-**Próximos passos**
-
-- Obter a posição com um GPS NEO-6M.
-- Obter a velocidade pelo barramento CAN do veículo.
-- Substituir os dados de demonstração por dados reais de trechos de risco.
 
 ## Documentação
 
