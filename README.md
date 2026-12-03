@@ -7,11 +7,11 @@ sinistros.
 
 ## Integrantes
 
-- Marina Hoffmann
-- Maria Clara Neves
 - Guilherme Mourão
+- João Antônio Sampaio
 - Lavínia Maranhão
 - Luiz Felipe Soriano
+- Maria Clara Neves
+- Marina Hoffmann
 - Rodrigo Tenório
-- João Antônio Sampaio
 - Vinícius Bernardo
