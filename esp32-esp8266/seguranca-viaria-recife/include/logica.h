@@ -1,6 +1,5 @@
 /*
  * Lógica pura do módulo (sem pinos, sem Wi-Fi).
- * Pode ser testada no PC: veja test/host/teste_logica.cpp.
  *
  * Segue o contrato em contratos.md:
  *  - lerTrechos()       -> lê a lista de trechos que a API devolve
