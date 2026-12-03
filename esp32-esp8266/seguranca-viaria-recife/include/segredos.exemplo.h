@@ -5,7 +5,7 @@
 #define WIFI_SSID   "nome-da-rede"
 #define WIFI_SENHA  "senha-da-rede"
 
-// IP do PC que roda o docker-compose (veja infra/README.md para descobrir)
+// IP do PC que roda o docker-compose (veja applications/backend/infra/README.md para descobrir)
 #define SERVIDOR_IP "192.168.0.10"
 
 // Descomente para fixar a hora local na demo (ex.: 18h) se o NTP não funcionar
