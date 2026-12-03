@@ -6,7 +6,7 @@ Para testar o módulo sem depender do ambiente dos outros. Atende ao requisito
 ## 1. Subir
 
 ```bash
-cd infra
+cd applications/backend/infra
 docker compose up
 ```
 
@@ -20,7 +20,7 @@ outro terminal `cd api-mock && pip install -r requirements.txt && uvicorn app:ap
 
 1. Descubra o IP do PC na rede: `ipconfig` (Windows) ou `ip addr` / `ifconfig` (Linux/Mac).
    Algo como `192.168.x.x`. **Nunca use `localhost`**: para o ESP32, localhost é ele mesmo.
-2. Copie `seguranca-viaria-recife/include/segredos.exemplo.h` para `segredos.h` e preencha
+2. Copie `esp32-esp8266/seguranca-viaria-recife/include/segredos.exemplo.h` para `segredos.h` e preencha
    Wi-Fi e `SERVIDOR_IP`.
 3. Libere as portas 1883 e 8000 no firewall do PC.
 4. ESP32 e PC precisam estar na mesma rede. Rede da faculdade costuma bloquear: use o hotspot do celular.

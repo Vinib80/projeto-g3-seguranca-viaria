@@ -1,5 +1,5 @@
 # Sobe o broker MQTT e a API mock no seu PC:
-#   cd infra && docker compose up
+#   cd applications/backend/infra && docker compose up
 services:
   mosquitto:
     image: eclipse-mosquitto:2
