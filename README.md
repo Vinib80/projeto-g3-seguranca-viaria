@@ -115,7 +115,8 @@ A pasta [`schematics/`](schematics) traz a versão inicial do circuito, feita no
 ├── contratos.md                  # Formato das mensagens entre API, módulo e dashboard
 ├── docs/                         # Relatório técnico (modelo CSBC)
 ├── applications/
-│   ├── frontend/index.html       # Dashboard web
+│   ├── frontend/
+│   │   ├── index.html            # Dashboard web
 │   │   └── carro.html            # Tela 2D do motorista
 │   └── backend/infra/
 │       ├── docker-compose.yml    # Sobe o broker e a API
