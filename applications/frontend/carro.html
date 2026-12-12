@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tela do carro · G3</title>
+<!-- Tela 2D do motorista: vista de cima, nosso carro no centro, a rua rolando na velocidade
+     da telemetria (contratos.md seção 2) e o limite do trecho vindo da API (seção 1).
+     Só mostra, não manda comando. Os outros carros (bolinhas) são inventados aqui na página:
+     o módulo não enxerga outros veículos. Arquivo único: abra direto no navegador.
+     ?demo=1 gera telemetria falsa, para ver a tela sem broker nem simulador. -->
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+  :root {
+    --fundo: #0e1013; --texto: #f2f2f0; --texto-2: #9a9a96;
+    --verde: #1f9d55; --amarelo: #f2b705; --vermelho: #c62828;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--texto);
+         background: var(--fundo); display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; }
+  .vel { font: 700 64px/1 var(--mono); font-variant-numeric: tabular-nums; }
+  .vel small { font-size: 18px; font-weight: 400; color: var(--texto-2); margin-left: 6px; }
+  .faixa { flex: 1; max-width: 520px; padding: 14px 18px; border-radius: 12px; font-weight: 600; font-size: 18px;
+           background: var(--verde); color: #fff; }
+  .faixa small { display: block; font-weight: 400; font-size: 14px; opacity: .9; }
+  .faixa.amarelo { background: var(--amarelo); color: #1c1d1f; }
+  .faixa.vermelho { background: var(--vermelho); animation: pisca 1s steps(2) infinite; }
+  @keyframes pisca { 50% { filter: brightness(1.35); } }
+  @media (prefers-reduced-motion: reduce) { .faixa.vermelho { animation: none; } }
+  canvas { flex: 1; width: 100%; min-height: 0; display: block; }
+  footer { display: flex; justify-content: space-between; gap: 12px; padding: 8px 24px 12px; color: var(--texto-2); font-size: 13px; }
+  .sinal.ok::before, .sinal.erro::before { content: "● "; }
+  .sinal.ok::before { color: var(--verde); } .sinal.erro::before { color: var(--vermelho); }
+  @media (max-width: 560px) { header { flex-direction: column; align-items: stretch; } .vel { font-size: 48px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="vel" aria-live="off"><span id="vel">--</span><small>km/h</small></div>
+  <div class="faixa" id="faixa" role="status">Via livre<small>fora de trecho de risco</small></div>
+</header>
+<canvas id="rua" aria-label="Vista de cima da rua, com o seu carro no centro"></canvas>
+<footer>
+  <span class="sinal" id="sinal">conectando…</span>
+  <span>Outros carros são ilustrativos. Velocidade de bancada, não de rua.</span>
+</footer>
+
+<script>
+const $ = s => document.querySelector(s);
+
+// Config igual ao index.html: ?broker=&api=&modulo= > último valor salvo no painel > Docker local.
+const q = new URLSearchParams(location.search);
+let salvo = {};
+try { salvo = JSON.parse(localStorage.getItem("g3-dashboard") || "{}"); } catch {}
+const CFG = {
+  broker: q.get("broker") || salvo.broker || "ws://localhost:9001",
+  api: q.get("api") || salvo.api || "http://localhost:8000/modulo/trechos",
+  modulo: q.get("modulo") || salvo.modulo || "01",
+};
+
+// ---------- estado ----------
+let vel = 0, ultimaMsg = 0, trechos = {};
+const TEXTO = {
+  verde: t => ["Via livre", "fora de trecho de risco"],
+  amarelo: t => [`Trecho de risco: ${t.id}`, t.vel ? `mantenha até ${t.vel} km/h` : "atenção redobrada"],
+  vermelho: t => [`Reduza: ${t.id}`, t.vel ? `limite seguro ${t.vel} km/h` : "acima da velocidade segura"],
+};
+
+function aoTelemetria(m) {
+  ultimaMsg = Date.now();
+  vel = Math.max(0, Number(m.vel_kmh) || 0);
+  $("#vel").textContent = Math.round(vel);
+  const nivel = TEXTO[m.alerta] ? m.alerta : "verde";
+  const t = { id: m.trecho_id || "", vel: trechos[m.trecho_id]?.vel_segura };
+  const [titulo, sub] = TEXTO[nivel](t);
+  const f = $("#faixa");
+  f.className = "faixa " + nivel;
+  f.innerHTML = "";
+  f.append(titulo, Object.assign(document.createElement("small"), { textContent: sub }));
+}
+
+async function carregarTrechos() {
+  try {
+    const r = await fetch(CFG.api, { cache: "no-store" });
+    const lista = await r.json();
+    if (Array.isArray(lista)) trechos = Object.fromEntries(lista.map(t => [t.id, t]));
+  } catch { /* sem API a tela segue, só sem o número do limite */ }
+}
+
+// ---------- conexão ----------
+function sinal(txt, ok) { const s = $("#sinal"); s.textContent = txt; s.className = "sinal " + (ok ? "ok" : "erro"); }
+
+if (q.has("demo")) {
+  // ponytail: roteiro fixo de 30 s (acelera, entra no trecho, passa do limite, sai); trocar por rota real se precisar.
+  trechos = { "demo-trecho": { id: "demo-trecho", vel_segura: 30 } };
+  sinal("modo demonstração", true);
+  setInterval(() => {
+    const s = (Date.now() / 1000) % 30;
+    const v = s < 8 ? 25 + s * 3 : s < 22 ? 48 - (s - 8) * 1.8 : 25 + (s - 22) * 2;
+    const dentro = s >= 8 && s < 22;
+    aoTelemetria({ vel_kmh: Math.round(v), trecho_id: dentro ? "demo-trecho" : null,
+                   alerta: !dentro ? "verde" : v > 30 ? "vermelho" : "amarelo" });
+  }, 1000);
+} else if (!window.mqtt) {
+  sinal("biblioteca MQTT não carregou", false);
+} else {
+  carregarTrechos();
+  const base = `cttu/modulo/${CFG.modulo}`;
+  const c = mqtt.connect(CFG.broker, { clientId: "carro-g3-" + Math.random().toString(16).slice(2, 10), reconnectPeriod: 5000, connectTimeout: 8000 });
+  c.on("connect", () => { sinal(`broker ${new URL(CFG.broker).host}, módulo ${CFG.modulo}`, true); c.subscribe(`${base}/telemetria`); });
+  c.on("message", (_, buf) => { try { aoTelemetria(JSON.parse(buf.toString())); } catch {} });
+  c.on("offline", () => sinal("sem conexão com o broker, tentando de novo…", false));
+  c.on("error", e => sinal(`broker: ${e.message}`, false));
+  // Telemetria chega a cada 1 s; 3 s sem nada = módulo parado ou fora do ar.
+  setInterval(() => { if (ultimaMsg && Date.now() - ultimaMsg > 3000) { sinal("sem telemetria do módulo", false); vel = 0; $("#vel").textContent = "--"; } }, 1000);
+}
+
+// ---------- desenho ----------
+const cv = $("#rua"), ctx = cv.getContext("2d");
+const FAIXAS = 3, PX_POR_M = 6;          // 6 px = 1 m na tela
+let W = 0, H = 0, deslocamento = 0;
+
+function ajustar() {
+  const dpr = window.devicePixelRatio || 1;
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener("resize", ajustar);
+
+// Bolinhas: carros inventados, cada um numa faixa com velocidade própria (km/h).
+// y em metros relativo ao nosso carro (negativo = à frente).
+const outros = Array.from({ length: 7 }, () => novoCarro(Math.random() * 160 - 100));
+function novoCarro(y) {
+  let faixa;
+  do { faixa = Math.floor(Math.random() * FAIXAS); } while (faixa === 1 && Math.abs(y) < 15); // não nasce em cima da gente
+  return { faixa, y, vel: 20 + Math.random() * 35 };
+}
+
+let antes = performance.now();
+function quadro(agora) {
+  const dt = Math.min(0.1, (agora - antes) / 1000); antes = agora;
+  const ms = vel / 3.6;
+  deslocamento = (deslocamento + ms * dt * PX_POR_M) % 40;
+
+  const largFaixa = Math.min(110, W / (FAIXAS + 1));
+  const x0 = (W - largFaixa * FAIXAS) / 2, meioY = H * 0.68;
+
+  ctx.fillStyle = "#0e1013"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#1b1e23"; ctx.fillRect(x0, 0, largFaixa * FAIXAS, H);
+  ctx.strokeStyle = "#e8e6df"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0, H); ctx.moveTo(x0 + largFaixa * FAIXAS, 0); ctx.lineTo(x0 + largFaixa * FAIXAS, H); ctx.stroke();
+  ctx.setLineDash([20, 20]); ctx.lineDashOffset = -deslocamento; ctx.strokeStyle = "#6d6b66";
+  for (let i = 1; i < FAIXAS; i++) { ctx.beginPath(); ctx.moveTo(x0 + largFaixa * i, 0); ctx.lineTo(x0 + largFaixa * i, H); ctx.stroke(); }
+  ctx.setLineDash([]);
+
+  // Outros carros: andam pela diferença de velocidade; quem sai da tela renasce do outro lado.
+  for (const o of outros) {
+    o.y += (ms - o.vel / 3.6) * dt;
+    if (o.y * PX_POR_M + meioY > H + 30) Object.assign(o, novoCarro(-meioY / PX_POR_M - 5));
+    if (o.y * PX_POR_M + meioY < -30) Object.assign(o, novoCarro((H - meioY) / PX_POR_M + 5));
+    ctx.fillStyle = "#8ab4f8";
+    ctx.beginPath(); ctx.arc(x0 + largFaixa * (o.faixa + 0.5), meioY + o.y * PX_POR_M, 9, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Nosso carro: seta na faixa do meio, com a cor do alerta.
+  const cor = { verde: "#1f9d55", amarelo: "#f2b705", vermelho: "#e53935" }[$("#faixa").classList[1]] || "#1f9d55";
+  const cx = x0 + largFaixa * 1.5;
+  ctx.fillStyle = cor;
+  ctx.beginPath(); ctx.moveTo(cx, meioY - 26); ctx.lineTo(cx + 17, meioY + 20); ctx.lineTo(cx, meioY + 10); ctx.lineTo(cx - 17, meioY + 20); ctx.closePath(); ctx.fill();
+
+  requestAnimationFrame(quadro);
+}
+ajustar();
+requestAnimationFrame(quadro);
+</script>
+</body>
+</html>
