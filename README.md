@@ -115,7 +115,9 @@ A pasta [`schematics/`](schematics) traz a versão inicial do circuito, feita no
 ├── contratos.md                  # Formato das mensagens entre API, módulo e dashboard
 ├── docs/                         # Relatório técnico (modelo CSBC)
 ├── applications/
-│   ├── frontend/index.html       # Dashboard web
+│   ├── frontend/
+│   │   ├── index.html            # Dashboard web
+│   │   └── carro.html            # Tela 2D do motorista
 │   └── backend/infra/
 │       ├── docker-compose.yml    # Sobe o broker e a API
 │       ├── mosquitto/            # Configuração do broker
@@ -195,6 +197,10 @@ Para acessar um broker em outro PC, informe os endereços nos campos de conexão
 ```
 index.html?broker=ws://192.168.0.10:9001&api=http://192.168.0.10:8000/modulo/trechos
 ```
+
+### Tela do carro (vista do motorista)
+
+`applications/frontend/carro.html` é a tela 2D do motorista: velocidade, aviso do trecho e a rua vista de cima. Usa a mesma conexão do dashboard (mesmos parâmetros na URL). Para ver sem broker nem simulador, abra `carro.html?demo=1`. Os outros carros na tela são ilustrativos.
 
 ### Testar sem o ESP32
 
